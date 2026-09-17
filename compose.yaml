@@ -1,0 +1,16 @@
+services:
+  webchess:
+    build: .
+    container_name: webchess
+    restart: unless-stopped
+
+    ports:
+      - "8000:8000"
+
+    volumes:
+      - ./app:/app/app
+      - ./humanchess:/app/humanchess
+      - ./irina:/app/irina
+      - ./games:/app/games
+
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload

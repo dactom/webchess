@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>WebChess</title>
+
+    <link
+        rel="stylesheet"
+        href="/static/style.css?v=10"
+    >
+</head>
+
+<body>
+
+    <main class="chess-app">
+
+        <aside class="control-panel">
+
+            <h1>WebChess</h1>
+
+            <div class="game-actions">
+
+                <button
+                    id="new-game"
+                    class="new-game-button"
+                >
+                    New Game
+                </button>
+
+                <button
+                    id="resign-game"
+                    class="resign-button"
+                >
+                    Resign
+                </button>
+
+            </div>
+
+
+            <div class="controls">
+
+                <div class="control-group">
+                    <label for="engine-select">
+                        Engine
+                    </label>
+
+                    <select id="engine-select">
+                        <option value="stockfish">
+                            Stockfish
+                        </option>
+
+                        <option value="humanchess">
+                            HumanChess 800–900 Elo
+                        </option>
+
+                        <option value="irina">
+                            Irina
+                        </option>
+
+                        <option
+                            value="retro"
+                            disabled
+                        >
+                            Retro Engine — coming later
+                        </option>
+                    </select>
+                </div>
+
+
+                <div class="control-group">
+                    <label for="color-select">
+                        Play as
+                    </label>
+
+                    <select id="color-select">
+                        <option value="white">
+                            White
+                        </option>
+
+                        <option value="black">
+                            Black
+                        </option>
+                    </select>
+                </div>
+
+
+                <div
+                    class="control-group"
+                    id="strength-group"
+                >
+                    <label for="strength-select">
+                        Strength
+                    </label>
+
+                    <select id="strength-select">
+
+                        <option value="skill-2">
+                            Weak
+                        </option>
+
+                        <option value="skill-5">
+                            Casual
+                        </option>
+
+                        <option value="elo-1320">
+                            1320 Elo
+                        </option>
+
+                        <option value="elo-1400">
+                            1400 Elo
+                        </option>
+
+                        <option value="elo-1600">
+                            1600 Elo
+                        </option>
+
+                        <option value="elo-1800">
+                            1800 Elo
+                        </option>
+
+                        <option value="elo-2000">
+                            2000 Elo
+                        </option>
+
+                        <option value="elo-2200">
+                            2200 Elo
+                        </option>
+
+                        <option value="elo-2500">
+                            2500 Elo
+                        </option>
+
+                        <option value="elo-2800">
+                            2800 Elo
+                        </option>
+
+                        <option value="elo-3000">
+                            3000 Elo
+                        </option>
+
+                        <option
+                            value="max"
+                            selected
+                        >
+                            Maximum
+                        </option>
+
+                    </select>
+                </div>
+
+
+                <div
+                    class="control-group"
+                    id="personality-group"
+                    hidden
+                >
+                    <label for="personality-select">
+                        Personality
+                    </label>
+
+                    <select id="personality-select">
+                        <option value="Irina">Irina</option>
+                        <option value="Steven">Steven</option>
+                        <option value="Knight">Knight</option>
+                        <option value="Monkey">Monkey</option>
+                        <option value="Donkey">Donkey</option>
+                        <option value="Bull">Bull</option>
+                        <option value="Wolf">Wolf</option>
+                        <option value="Lion">Lion</option>
+                        <option value="Rat">Rat</option>
+                        <option value="Snake">Snake</option>
+                        <option value="Panda">Panda</option>
+                        <option value="Horse">Horse</option>
+                        <option value="Deer">Deer</option>
+                        <option value="Bear">Bear</option>
+                        <option value="Crocodile">Crocodile</option>
+                        <option value="Hippo">Hippo</option>
+                        <option value="Rhino">Rhino</option>
+                        <option value="Shark">Shark</option>
+                        <option value="Bulldog">Bulldog</option>
+                        <option value="Eagle">Eagle</option>
+                        <option value="Tiger">Tiger</option>
+                        <option value="Elephant">Elephant</option>
+                        <option value="Material">Material</option>
+                        <option value="Random">Random</option>
+                        <option value="Capture">Capture</option>
+                        <option value="Advance">Advance</option>
+                    </select>
+                </div>
+
+
+                <div class="control-group">
+                    <label for="board-theme">
+                        Board
+                    </label>
+
+                    <select id="board-theme">
+                        <option value="green">
+                            Green
+                        </option>
+
+                        <option value="blue">
+                            Blue
+                        </option>
+                    </select>
+                </div>
+
+            </div>
+
+        </aside>
+
+
+        <section class="board-area">
+            <div id="board"></div>
+        </section>
+
+
+        <aside class="moves-panel">
+
+            <div class="moves-header">
+                <h2>Moves</h2>
+            </div>
+
+            <div
+                id="move-list"
+                class="move-list"
+            >
+                <p class="empty">
+                    New game
+                </p>
+            </div>
+
+            <div class="review-controls">
+
+                <button
+                    id="review-previous"
+                    disabled
+                >
+                    ◀ Previous
+                </button>
+
+                <button
+                    id="review-next"
+                    disabled
+                >
+                    Next ▶
+                </button>
+
+            </div>
+
+        </aside>
+
+    </main>
+
+    <script src="/static/app.js?v=9"></script>
+
+</body>
+</html>

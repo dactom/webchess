@@ -1,0 +1,20 @@
+# Saved games
+games/games.pgn
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Virtual environments
+.venv/
+venv/
+
+# Editor / OS
+.vscode/
+.DS_Store
+
+# Local archives
+*.tar
+*.tar.gz
+*.tgz

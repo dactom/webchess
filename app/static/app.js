@@ -1,0 +1,1755 @@
+const board = document.getElementById("board");
+const themeSelect = document.getElementById("board-theme");
+const engineSelect = document.getElementById("engine-select");
+const colorSelect = document.getElementById("color-select");
+const strengthSelect = document.getElementById("strength-select");
+const newGameButton = document.getElementById("new-game");
+const resignButton = document.getElementById("resign-game");
+const moveList = document.getElementById("move-list");
+
+const strengthGroup =
+    document.getElementById("strength-group");
+
+const personalityGroup =
+    document.getElementById("personality-group");
+
+const personalitySelect =
+    document.getElementById("personality-select");
+
+const reviewPreviousButton =
+    document.getElementById("review-previous");
+
+const reviewNextButton =
+    document.getElementById("review-next");
+
+
+const pieceFiles = {
+    P: "wp.svg",
+    N: "wn.svg",
+    B: "wb.svg",
+    R: "wr.svg",
+    Q: "wq.svg",
+    K: "wk.svg",
+
+    p: "bp.svg",
+    n: "bn.svg",
+    b: "bb.svg",
+    r: "br.svg",
+    q: "bq.svg",
+    k: "bk.svg"
+};
+
+
+let gameState = null;
+
+let selectedSquare = null;
+
+let engineThinking = false;
+
+let lastEngineMove = null;
+
+
+/* ============================================================
+   SLEEP
+   ============================================================ */
+
+function sleep(milliseconds) {
+
+    return new Promise(
+        resolve =>
+            setTimeout(
+                resolve,
+                milliseconds
+            )
+    );
+}
+
+
+/* ============================================================
+   LOAD GAME STATE
+   ============================================================ */
+
+async function loadGame() {
+
+    const response =
+        await fetch(
+            "/api/state"
+        );
+
+    gameState =
+        await response.json();
+
+    selectedSquare = null;
+
+    engineThinking = false;
+
+    lastEngineMove = null;
+
+    engineSelect.value =
+        gameState.engine;
+
+    colorSelect.value =
+        gameState.player_color;
+
+    updateStrengthControl();
+
+    renderBoard();
+    renderMoves();
+    updateReviewControls();
+    updateGameControls();
+}
+
+
+/* ============================================================
+   UPDATE STRENGTH SELECTOR
+   ============================================================ */
+
+function updateStrengthSelector() {
+
+    if (!gameState) {
+        return;
+    }
+
+
+    if (
+        gameState.strength_mode === "skill"
+    ) {
+
+        strengthSelect.value =
+            `skill-${gameState.engine_skill}`;
+
+    } else if (
+        gameState.strength_mode === "elo"
+    ) {
+
+        strengthSelect.value =
+            `elo-${gameState.engine_elo}`;
+
+    } else {
+
+        strengthSelect.value =
+            "max";
+    }
+}
+
+
+/* ============================================================
+   UPDATE STRENGTH CONTROL
+   ============================================================ */
+
+function updateStrengthControl() {
+
+    if (!gameState) {
+        return;
+    }
+
+
+    const existingFixedOption =
+        strengthSelect.querySelector(
+            'option[value="humanchess-fixed"]'
+        );
+
+
+    /*
+     * IRINA
+     */
+
+    if (
+        gameState.engine ===
+        "irina"
+    ) {
+
+        strengthGroup.hidden =
+            true;
+
+        personalityGroup.hidden =
+            false;
+
+
+        personalitySelect.value =
+            gameState.irina_personality ||
+            "Irina";
+
+
+        strengthSelect.disabled =
+            true;
+
+        return;
+    }
+
+
+    /*
+     * All non-Irina engines use the
+     * normal Strength position.
+     */
+
+    strengthGroup.hidden =
+        false;
+
+    personalityGroup.hidden =
+        true;
+
+
+    /*
+     * HUMANCHESS
+     */
+
+    if (
+        gameState.engine ===
+        "humanchess"
+    ) {
+
+        let fixedOption =
+            existingFixedOption;
+
+
+        if (!fixedOption) {
+
+            fixedOption =
+                document.createElement(
+                    "option"
+                );
+
+
+            fixedOption.value =
+                "humanchess-fixed";
+
+
+            fixedOption.textContent =
+                "Fixed 800–900 Elo";
+
+
+            strengthSelect.appendChild(
+                fixedOption
+            );
+        }
+
+
+        strengthSelect.value =
+            "humanchess-fixed";
+
+
+        strengthSelect.disabled =
+            true;
+
+        return;
+    }
+
+
+    /*
+     * STOCKFISH
+     */
+
+    strengthSelect.disabled =
+        false;
+
+
+    if (existingFixedOption) {
+
+        existingFixedOption.remove();
+    }
+
+
+    updateStrengthSelector();
+}
+
+
+/* ============================================================
+   GAME ACTION CONTROLS
+   ============================================================ */
+
+function updateGameControls() {
+
+    if (!gameState) {
+
+        resignButton.disabled =
+            true;
+
+        return;
+    }
+
+
+    resignButton.disabled =
+        gameState.game_over ||
+        engineThinking;
+}
+
+
+/* ============================================================
+   REVIEW CONTROLS
+   ============================================================ */
+
+function updateReviewControls() {
+
+    if (
+        !gameState ||
+        !gameState.game_over
+    ) {
+
+        reviewPreviousButton.disabled =
+            true;
+
+        reviewNextButton.disabled =
+            true;
+
+        return;
+    }
+
+
+    const currentPly =
+        gameState.review_mode
+            ? gameState.review_ply
+            : gameState.total_plies;
+
+
+    reviewPreviousButton.disabled =
+        currentPly <= 0;
+
+
+    reviewNextButton.disabled =
+        currentPly >=
+        gameState.total_plies;
+}
+
+
+/* ============================================================
+   LOAD REVIEW POSITION
+   ============================================================ */
+
+async function loadReviewPosition(
+    ply
+) {
+
+    const response =
+        await fetch(
+            `/api/review/${ply}`
+        );
+
+
+    if (!response.ok) {
+
+        const error =
+            await response.json();
+
+        console.error(
+            "Review position failed:",
+            error
+        );
+
+        return;
+    }
+
+
+    gameState =
+        await response.json();
+
+    selectedSquare =
+        null;
+
+    engineThinking =
+        false;
+
+    lastEngineMove =
+        ply > 0
+            ? gameState.uci_moves[ply - 1]
+            : null;
+
+
+    renderBoard();
+    renderMoves();
+    updateReviewControls();
+    updateGameControls();
+}
+
+
+/* ============================================================
+   LEGAL MOVES FROM A SQUARE
+   ============================================================ */
+
+function legalMovesFrom(
+    squareName
+) {
+
+    if (!gameState) {
+        return [];
+    }
+
+
+    return gameState.legal_moves.filter(
+        move =>
+            move.slice(0, 2) ===
+            squareName
+    );
+}
+
+
+/* ============================================================
+   DRAW BOARD
+   ============================================================ */
+
+function renderBoard() {
+
+    board.innerHTML = "";
+
+
+    const selectedMoves =
+        selectedSquare
+            ? legalMovesFrom(
+                selectedSquare
+            )
+            : [];
+
+
+    const engineFromSquare =
+        lastEngineMove
+            ? lastEngineMove.slice(
+                0,
+                2
+            )
+            : null;
+
+
+    const engineToSquare =
+        lastEngineMove
+            ? lastEngineMove.slice(
+                2,
+                4
+            )
+            : null;
+
+
+    const playingBlack =
+        gameState.player_color ===
+        "black";
+
+
+    const ranks =
+        playingBlack
+            ? [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+            ]
+            : [
+                8,
+                7,
+                6,
+                5,
+                4,
+                3,
+                2,
+                1
+            ];
+
+
+    const files =
+        playingBlack
+            ? [
+                7,
+                6,
+                5,
+                4,
+                3,
+                2,
+                1,
+                0
+            ]
+            : [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+            ];
+
+
+    for (
+        let rankPosition = 0;
+        rankPosition < 8;
+        rankPosition++
+    ) {
+
+        const rank =
+            ranks[
+                rankPosition
+            ];
+
+
+        for (
+            let filePosition = 0;
+            filePosition < 8;
+            filePosition++
+        ) {
+
+            const file =
+                files[
+                    filePosition
+                ];
+
+
+            const fileLetter =
+                String.fromCharCode(
+                    97 + file
+                );
+
+
+            const squareName =
+                fileLetter +
+                rank;
+
+
+            const square =
+                document.createElement(
+                    "div"
+                );
+
+
+            const isLight =
+                (
+                    rank +
+                    file
+                ) %
+                2 ===
+                0;
+
+
+            square.className =
+                `square ${
+                    isLight
+                        ? "light"
+                        : "dark"
+                }`;
+
+
+            square.dataset.square =
+                squareName;
+
+
+            /* --------------------------------------------
+               ENGINE MOVE HIGHLIGHT
+               -------------------------------------------- */
+
+            if (
+                squareName ===
+                engineFromSquare
+            ) {
+
+                square.classList.add(
+                    "engine-move-from"
+                );
+            }
+
+
+            if (
+                squareName ===
+                engineToSquare
+            ) {
+
+                square.classList.add(
+                    "engine-move-to"
+                );
+            }
+
+
+            /* --------------------------------------------
+               SVG PIECE
+               -------------------------------------------- */
+
+            const pieceSymbol =
+                gameState.pieces[
+                    squareName
+                ];
+
+
+            if (
+                pieceSymbol
+            ) {
+
+                const piece =
+                    document.createElement(
+                        "img"
+                    );
+
+
+                piece.className =
+                    "piece";
+
+
+                piece.src =
+                    `/static/pieces/${
+                        pieceFiles[
+                            pieceSymbol
+                        ]
+                    }`;
+
+
+                piece.alt =
+                    pieceSymbol;
+
+
+                piece.draggable =
+                    false;
+
+
+                square.appendChild(
+                    piece
+                );
+            }
+
+
+            /* --------------------------------------------
+               SELECTABLE
+               -------------------------------------------- */
+
+            if (
+                !engineThinking &&
+                !gameState.review_mode &&
+                legalMovesFrom(
+                    squareName
+                ).length > 0
+            ) {
+
+                square.classList.add(
+                    "selectable"
+                );
+            }
+
+
+            /* --------------------------------------------
+               SELECTED
+               -------------------------------------------- */
+
+            if (
+                squareName ===
+                selectedSquare
+            ) {
+
+                square.classList.add(
+                    "selected"
+                );
+            }
+
+
+            /* --------------------------------------------
+               LEGAL DESTINATION
+               -------------------------------------------- */
+
+            const legalDestination =
+                selectedMoves.some(
+                    move =>
+                        move.slice(
+                            2,
+                            4
+                        ) ===
+                        squareName
+                );
+
+
+            if (
+                legalDestination
+            ) {
+
+                square.classList.add(
+                    "legal-target"
+                );
+
+
+                if (
+                    pieceSymbol
+                ) {
+
+                    square.classList.add(
+                        "legal-capture"
+                    );
+                }
+            }
+
+
+            /* --------------------------------------------
+               RANK COORDINATE
+               -------------------------------------------- */
+
+            if (
+                filePosition === 0
+            ) {
+
+                const rankLabel =
+                    document.createElement(
+                        "span"
+                    );
+
+
+                rankLabel.className =
+                    "coordinate rank-coordinate";
+
+
+                rankLabel.textContent =
+                    rank;
+
+
+                square.appendChild(
+                    rankLabel
+                );
+            }
+
+
+            /* --------------------------------------------
+               FILE COORDINATE
+               -------------------------------------------- */
+
+            if (
+                rankPosition === 7
+            ) {
+
+                const fileLabel =
+                    document.createElement(
+                        "span"
+                    );
+
+
+                fileLabel.className =
+                    "coordinate file-coordinate";
+
+
+                fileLabel.textContent =
+                    fileLetter;
+
+
+                square.appendChild(
+                    fileLabel
+                );
+            }
+
+
+            square.addEventListener(
+                "click",
+                () =>
+                    handleSquareClick(
+                        squareName
+                    )
+            );
+
+
+            board.appendChild(
+                square
+            );
+        }
+    }
+}
+
+
+/* ============================================================
+   SQUARE CLICK
+   ============================================================ */
+
+function handleSquareClick(
+    squareName
+) {
+
+    if (
+        !gameState ||
+        gameState.game_over ||
+        gameState.review_mode ||
+        engineThinking
+    ) {
+
+        return;
+    }
+
+
+    if (
+        !selectedSquare
+    ) {
+
+        if (
+            legalMovesFrom(
+                squareName
+            ).length > 0
+        ) {
+
+            selectedSquare =
+                squareName;
+
+            renderBoard();
+        }
+
+        return;
+    }
+
+
+    if (
+        squareName ===
+        selectedSquare
+    ) {
+
+        selectedSquare =
+            null;
+
+        renderBoard();
+
+        return;
+    }
+
+
+    const possibleMoves =
+        legalMovesFrom(
+            selectedSquare
+        );
+
+
+    const matchingMove =
+        possibleMoves.find(
+            move =>
+                move.slice(
+                    2,
+                    4
+                ) ===
+                squareName
+        );
+
+
+    if (
+        matchingMove
+    ) {
+
+        let promotion =
+            null;
+
+
+        if (
+            matchingMove.length === 5
+        ) {
+
+            promotion =
+                matchingMove[4];
+        }
+
+
+        makeMove(
+            selectedSquare,
+            squareName,
+            promotion
+        );
+
+        return;
+    }
+
+
+    if (
+        legalMovesFrom(
+            squareName
+        ).length > 0
+    ) {
+
+        selectedSquare =
+            squareName;
+
+        renderBoard();
+
+        return;
+    }
+
+
+    selectedSquare =
+        null;
+
+    renderBoard();
+}
+
+
+/* ============================================================
+   MAKE HUMAN MOVE
+   ============================================================ */
+
+async function makeMove(
+    fromSquare,
+    toSquare,
+    promotion = null
+) {
+
+    lastEngineMove =
+        null;
+
+    selectedSquare =
+        null;
+
+    engineThinking =
+        true;
+
+    renderBoard();
+    updateGameControls();
+
+
+    const response =
+        await fetch(
+            "/api/move",
+            {
+                method:
+                    "POST",
+
+                headers: {
+                    "Content-Type":
+                        "application/json"
+                },
+
+                body:
+                    JSON.stringify(
+                        {
+                            from_square:
+                                fromSquare,
+
+                            to_square:
+                                toSquare,
+
+                            promotion:
+                                promotion
+                        }
+                    )
+            }
+        );
+
+
+    if (
+        !response.ok
+    ) {
+
+        const error =
+            await response.json();
+
+        console.error(
+            "Move rejected:",
+            error
+        );
+
+        await loadGame();
+
+        return;
+    }
+
+
+    gameState =
+        await response.json();
+
+
+    renderBoard();
+    renderMoves();
+    updateReviewControls();
+    updateGameControls();
+
+
+    if (
+        gameState.game_over
+    ) {
+
+        engineThinking =
+            false;
+
+        renderBoard();
+        updateReviewControls();
+        updateGameControls();
+
+        return;
+    }
+
+
+    await sleep(
+        500
+    );
+
+
+    const engineResponse =
+        await fetch(
+            "/api/engine-move",
+            {
+                method:
+                    "POST"
+            }
+        );
+
+
+    if (
+        !engineResponse.ok
+    ) {
+
+        const error =
+            await engineResponse.json();
+
+        console.error(
+            "Engine move failed:",
+            error
+        );
+
+        await loadGame();
+
+        return;
+    }
+
+
+    gameState =
+        await engineResponse.json();
+
+
+    lastEngineMove =
+        gameState.engine_move;
+
+
+    engineThinking =
+        false;
+
+
+    renderBoard();
+    renderMoves();
+    updateReviewControls();
+    updateGameControls();
+}
+
+
+/* ============================================================
+   MOVE LIST
+   ============================================================ */
+
+function renderMoves() {
+
+    moveList.innerHTML =
+        "";
+
+
+    if (
+        gameState.moves.length ===
+        0
+    ) {
+
+        const empty =
+            document.createElement(
+                "p"
+            );
+
+
+        empty.className =
+            "empty";
+
+
+        empty.textContent =
+            "New game";
+
+
+        moveList.appendChild(
+            empty
+        );
+
+        return;
+    }
+
+
+    const highlightedMoveIndex =
+        gameState.review_mode &&
+        gameState.review_ply > 0
+            ? gameState.review_ply - 1
+            : null;
+
+
+    for (
+        let index = 0;
+        index <
+        gameState.moves.length;
+        index += 2
+    ) {
+
+        const row =
+            document.createElement(
+                "div"
+            );
+
+
+        row.className =
+            "move-row";
+
+
+        const number =
+            document.createElement(
+                "span"
+            );
+
+
+        number.className =
+            "move-number";
+
+
+        number.textContent =
+            `${
+                Math.floor(
+                    index / 2
+                ) + 1
+            }.`;
+
+
+        const whiteMove =
+            document.createElement(
+                "span"
+            );
+
+
+        whiteMove.textContent =
+            gameState.moves[
+                index
+            ] || "";
+
+
+        if (
+            gameState.game_over &&
+            gameState.moves[index]
+        ) {
+
+            whiteMove.classList.add(
+                "review-move"
+            );
+
+
+            whiteMove.addEventListener(
+                "click",
+                async () => {
+
+                    await loadReviewPosition(
+                        index + 1
+                    );
+                }
+            );
+        }
+
+
+        if (
+            highlightedMoveIndex ===
+            index
+        ) {
+
+            whiteMove.classList.add(
+                "current-review-move"
+            );
+        }
+
+
+        const blackMove =
+            document.createElement(
+                "span"
+            );
+
+
+        blackMove.textContent =
+            gameState.moves[
+                index + 1
+            ] || "";
+
+
+        if (
+            gameState.game_over &&
+            gameState.moves[index + 1]
+        ) {
+
+            blackMove.classList.add(
+                "review-move"
+            );
+
+
+            blackMove.addEventListener(
+                "click",
+                async () => {
+
+                    await loadReviewPosition(
+                        index + 2
+                    );
+                }
+            );
+        }
+
+
+        if (
+            highlightedMoveIndex ===
+            index + 1
+        ) {
+
+            blackMove.classList.add(
+                "current-review-move"
+            );
+        }
+
+
+        row.appendChild(
+            number
+        );
+
+        row.appendChild(
+            whiteMove
+        );
+
+        row.appendChild(
+            blackMove
+        );
+
+
+        moveList.appendChild(
+            row
+        );
+    }
+
+
+    const highlightedMove =
+        moveList.querySelector(
+            ".current-review-move"
+        );
+
+
+    if (
+        highlightedMove
+    ) {
+
+        highlightedMove.scrollIntoView({
+            block:
+                "nearest"
+        });
+    }
+}
+
+
+/* ============================================================
+   REVIEW BUTTONS
+   ============================================================ */
+
+reviewPreviousButton.addEventListener(
+    "click",
+    async () => {
+
+        if (
+            !gameState ||
+            !gameState.game_over
+        ) {
+
+            return;
+        }
+
+
+        const currentPly =
+            gameState.review_mode
+                ? gameState.review_ply
+                : gameState.total_plies;
+
+
+        if (
+            currentPly <= 0
+        ) {
+
+            return;
+        }
+
+
+        await loadReviewPosition(
+            currentPly - 1
+        );
+    }
+);
+
+
+reviewNextButton.addEventListener(
+    "click",
+    async () => {
+
+        if (
+            !gameState ||
+            !gameState.game_over
+        ) {
+
+            return;
+        }
+
+
+        const currentPly =
+            gameState.review_mode
+                ? gameState.review_ply
+                : gameState.total_plies;
+
+
+        if (
+            currentPly >=
+            gameState.total_plies
+        ) {
+
+            return;
+        }
+
+
+        await loadReviewPosition(
+            currentPly + 1
+        );
+    }
+);
+
+
+/* ============================================================
+   RESIGN
+   ============================================================ */
+
+resignButton.addEventListener(
+    "click",
+    async () => {
+
+        if (
+            !gameState ||
+            gameState.game_over ||
+            engineThinking
+        ) {
+
+            return;
+        }
+
+
+        const confirmed =
+            window.confirm(
+                "Resign this game?"
+            );
+
+
+        if (!confirmed) {
+            return;
+        }
+
+
+        const response =
+            await fetch(
+                "/api/resign",
+                {
+                    method:
+                        "POST"
+                }
+            );
+
+
+        if (!response.ok) {
+
+            await loadGame();
+
+            return;
+        }
+
+
+        gameState =
+            await response.json();
+
+
+        selectedSquare =
+            null;
+
+        engineThinking =
+            false;
+
+        lastEngineMove =
+            null;
+
+
+        renderBoard();
+        renderMoves();
+        updateReviewControls();
+        updateGameControls();
+    }
+);
+
+
+/* ============================================================
+   NEW GAME
+   ============================================================ */
+
+newGameButton.addEventListener(
+    "click",
+    async () => {
+
+        const response =
+            await fetch(
+                "/api/new-game",
+                {
+                    method:
+                        "POST"
+                }
+            );
+
+
+        gameState =
+            await response.json();
+
+
+        selectedSquare =
+            null;
+
+        engineThinking =
+            false;
+
+        lastEngineMove =
+            null;
+
+
+        colorSelect.value =
+            gameState.player_color;
+
+
+        updateStrengthControl();
+
+
+        renderBoard();
+        renderMoves();
+        updateReviewControls();
+        updateGameControls();
+    }
+);
+
+
+/* ============================================================
+   ENGINE SELECTION
+   ============================================================ */
+
+engineSelect.addEventListener(
+    "change",
+    async () => {
+
+        const response =
+            await fetch(
+                "/api/engine",
+                {
+                    method:
+                        "POST",
+
+                    headers: {
+                        "Content-Type":
+                            "application/json"
+                    },
+
+                    body:
+                        JSON.stringify(
+                            {
+                                engine:
+                                    engineSelect.value
+                            }
+                        )
+                }
+            );
+
+
+        if (
+            !response.ok
+        ) {
+
+            await loadGame();
+
+            return;
+        }
+
+
+        gameState =
+            await response.json();
+
+
+        engineSelect.value =
+            gameState.engine;
+
+
+        updateStrengthControl();
+        updateReviewControls();
+    }
+);
+
+
+/* ============================================================
+   PLAYER COLOUR
+   ============================================================ */
+
+colorSelect.addEventListener(
+    "change",
+    async () => {
+
+        const response =
+            await fetch(
+                "/api/color",
+                {
+                    method:
+                        "POST",
+
+                    headers: {
+                        "Content-Type":
+                            "application/json"
+                    },
+
+                    body:
+                        JSON.stringify(
+                            {
+                                color:
+                                    colorSelect.value
+                            }
+                        )
+                }
+            );
+
+
+        if (
+            !response.ok
+        ) {
+
+            await loadGame();
+
+            return;
+        }
+
+
+        gameState =
+            await response.json();
+
+
+        selectedSquare =
+            null;
+
+        engineThinking =
+            false;
+
+        lastEngineMove =
+            null;
+
+
+        colorSelect.value =
+            gameState.player_color;
+
+
+        renderBoard();
+        renderMoves();
+        updateReviewControls();
+    }
+);
+
+
+/* ============================================================
+   IRINA PERSONALITY
+   ============================================================ */
+
+personalitySelect.addEventListener(
+    "change",
+    async () => {
+
+        if (
+            !gameState ||
+            gameState.engine !==
+            "irina"
+        ) {
+
+            return;
+        }
+
+
+        const response =
+            await fetch(
+                "/api/personality",
+                {
+                    method:
+                        "POST",
+
+                    headers: {
+                        "Content-Type":
+                            "application/json"
+                    },
+
+                    body:
+                        JSON.stringify(
+                            {
+                                personality:
+                                    personalitySelect.value
+                            }
+                        )
+                }
+            );
+
+
+        if (
+            !response.ok
+        ) {
+
+            await loadGame();
+
+            return;
+        }
+
+
+        gameState =
+            await response.json();
+
+
+        personalitySelect.value =
+            gameState.irina_personality;
+
+
+        updateStrengthControl();
+    }
+);
+
+
+/* ============================================================
+   STOCKFISH STRENGTH
+   ============================================================ */
+
+strengthSelect.addEventListener(
+    "change",
+    async () => {
+
+        const value =
+            strengthSelect.value;
+
+
+        let payload;
+
+
+        if (
+            value === "max"
+        ) {
+
+            payload = {
+                mode:
+                    "max"
+            };
+
+
+        } else if (
+            value.startsWith(
+                "skill-"
+            )
+        ) {
+
+            payload = {
+                mode:
+                    "skill",
+
+                skill:
+                    parseInt(
+                        value.replace(
+                            "skill-",
+                            ""
+                        ),
+                        10
+                    )
+            };
+
+
+        } else if (
+            value.startsWith(
+                "elo-"
+            )
+        ) {
+
+            payload = {
+                mode:
+                    "elo",
+
+                elo:
+                    parseInt(
+                        value.replace(
+                            "elo-",
+                            ""
+                        ),
+                        10
+                    )
+            };
+
+
+        } else {
+
+            return;
+        }
+
+
+        const response =
+            await fetch(
+                "/api/strength",
+                {
+                    method:
+                        "POST",
+
+                    headers: {
+                        "Content-Type":
+                            "application/json"
+                    },
+
+                    body:
+                        JSON.stringify(
+                            payload
+                        )
+                }
+            );
+
+
+        if (
+            !response.ok
+        ) {
+
+            await loadGame();
+
+            return;
+        }
+
+
+        gameState =
+            await response.json();
+
+
+        updateStrengthControl();
+    }
+);
+
+
+/* ============================================================
+   BOARD THEME
+   ============================================================ */
+
+function setTheme(
+    theme
+) {
+
+    board.classList.remove(
+        "theme-green",
+        "theme-blue"
+    );
+
+    board.classList.add(
+        `theme-${theme}`
+    );
+
+
+    document.body.classList.remove(
+        "theme-green",
+        "theme-blue"
+    );
+
+    document.body.classList.add(
+        `theme-${theme}`
+    );
+}
+
+
+themeSelect.addEventListener(
+    "change",
+    () => {
+
+        setTheme(
+            themeSelect.value
+        );
+    }
+);
+
+
+/* ============================================================
+   START
+   ============================================================ */
+
+setTheme(
+    "green"
+);
+
+loadGame();
