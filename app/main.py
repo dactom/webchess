@@ -238,7 +238,7 @@ def save_finished_game():
 
     if player_color == "white":
 
-        pgn_game.headers["White"] = "Player"
+        pgn_game.headers["White"] = "Dacian"
         pgn_game.headers["Black"] = engine_name
 
         if "EngineElo" in engine_headers:
@@ -251,7 +251,7 @@ def save_finished_game():
     else:
 
         pgn_game.headers["White"] = engine_name
-        pgn_game.headers["Black"] = "Player"
+        pgn_game.headers["Black"] = "Dacian"
 
         if "EngineElo" in engine_headers:
 

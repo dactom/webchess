@@ -22,6 +22,9 @@ const reviewPreviousButton =
 const reviewNextButton =
     document.getElementById("review-next");
 
+const copyPgnButton =
+    document.getElementById("copy-pgn");
+
 
 const pieceFiles = {
     P: "wp.svg",
@@ -292,6 +295,9 @@ function updateReviewControls() {
         reviewNextButton.disabled =
             true;
 
+        copyPgnButton.disabled =
+            true;
+
         return;
     }
 
@@ -309,6 +315,9 @@ function updateReviewControls() {
     reviewNextButton.disabled =
         currentPly >=
         gameState.total_plies;
+
+    copyPgnButton.disabled =
+        false;
 }
 
 
@@ -1216,6 +1225,339 @@ function renderMoves() {
         });
     }
 }
+
+
+/* ============================================================
+   COPY PGN
+   ============================================================ */
+
+function pgnDate() {
+
+    const now =
+        new Date();
+
+    const year =
+        now.getFullYear();
+
+    const month =
+        String(
+            now.getMonth() + 1
+        ).padStart(
+            2,
+            "0"
+        );
+
+    const day =
+        String(
+            now.getDate()
+        ).padStart(
+            2,
+            "0"
+        );
+
+
+    return `${year}.${month}.${day}`;
+}
+
+
+function getEnginePgnInfo() {
+
+    if (
+        gameState.engine ===
+        "stockfish"
+    ) {
+
+        let strength =
+            "Maximum";
+
+
+        if (
+            gameState.strength_mode ===
+            "elo"
+        ) {
+
+            strength =
+                `${gameState.engine_elo} Elo`;
+
+        } else if (
+            gameState.strength_mode ===
+            "skill"
+        ) {
+
+            if (
+                gameState.engine_skill ===
+                2
+            ) {
+
+                strength =
+                    "Weak";
+
+            } else if (
+                gameState.engine_skill ===
+                5
+            ) {
+
+                strength =
+                    "Casual";
+
+            } else {
+
+                strength =
+                    `Skill ${gameState.engine_skill}`;
+            }
+        }
+
+
+        return {
+            name:
+                "Stockfish",
+
+            extraHeader:
+                `[EngineStrength "${strength}"]`
+        };
+    }
+
+
+    if (
+        gameState.engine ===
+        "humanchess"
+    ) {
+
+        return {
+            name:
+                "HumanChess",
+
+            extraHeader:
+                '[EngineStrength "800-900 Elo"]'
+        };
+    }
+
+
+    if (
+        gameState.engine ===
+        "irina"
+    ) {
+
+        return {
+            name:
+                "Irina",
+
+            extraHeader:
+                `[EnginePersonality "${
+                    gameState.irina_personality ||
+                    "Irina"
+                }"]`
+        };
+    }
+
+
+    return {
+        name:
+            gameState.engine,
+
+        extraHeader:
+            ""
+    };
+}
+
+
+function buildPgn() {
+
+    if (
+        !gameState ||
+        !gameState.game_over
+    ) {
+
+        return "";
+    }
+
+
+    const engineInfo =
+        getEnginePgnInfo();
+
+
+    let white;
+    let black;
+
+
+    if (
+        gameState.player_color ===
+        "white"
+    ) {
+
+        white =
+            "Dacian";
+
+        black =
+            engineInfo.name;
+
+    } else {
+
+        white =
+            engineInfo.name;
+
+        black =
+            "Dacian";
+    }
+
+
+    const headers = [
+        '[Event "WebChess"]',
+        '[Site "chess.dtomus.com"]',
+        `[Date "${pgnDate()}"]`,
+        `[White "${white}"]`,
+        `[Black "${black}"]`,
+        `[Result "${gameState.result}"]`
+    ];
+
+
+    if (
+        engineInfo.extraHeader
+    ) {
+
+        headers.push(
+            engineInfo.extraHeader
+        );
+    }
+
+
+    headers.push(
+        `[Termination "${
+            gameState.resigned
+                ? "resignation"
+                : "normal"
+        }"]`
+    );
+
+
+    const moveText = [];
+
+
+    for (
+        let index = 0;
+        index < gameState.moves.length;
+        index += 2
+    ) {
+
+        const moveNumber =
+            Math.floor(
+                index / 2
+            ) + 1;
+
+
+        let line =
+            `${moveNumber}. ${
+                gameState.moves[index]
+            }`;
+
+
+        if (
+            gameState.moves[
+                index + 1
+            ]
+        ) {
+
+            line +=
+                ` ${
+                    gameState.moves[
+                        index + 1
+                    ]
+                }`;
+        }
+
+
+        moveText.push(
+            line
+        );
+    }
+
+
+    let moves =
+        moveText.join(
+            " "
+        );
+
+
+    if (moves) {
+
+        moves +=
+            ` ${gameState.result}`;
+
+    } else {
+
+        moves =
+            gameState.result;
+    }
+
+
+    return (
+        headers.join("\n")
+        + "\n\n"
+        + moves
+    );
+}
+
+
+copyPgnButton.addEventListener(
+    "click",
+    async () => {
+
+        if (
+            !gameState ||
+            !gameState.game_over
+        ) {
+
+            return;
+        }
+
+
+        const pgn =
+            buildPgn();
+
+
+        try {
+
+            await navigator.clipboard.writeText(
+                pgn
+            );
+
+
+            copyPgnButton.textContent =
+                "Copied!";
+
+
+            setTimeout(
+                () => {
+
+                    copyPgnButton.textContent =
+                        "Copy PGN";
+                },
+                1500
+            );
+
+        } catch (error) {
+
+            console.error(
+                "Could not copy PGN:",
+                error
+            );
+
+
+            copyPgnButton.textContent =
+                "Copy failed";
+
+
+            setTimeout(
+                () => {
+
+                    copyPgnButton.textContent =
+                        "Copy PGN";
+                },
+                2000
+            );
+        }
+    }
+);
 
 
 /* ============================================================
