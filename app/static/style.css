@@ -925,3 +925,35 @@ body.theme-blue #review-next:hover:not(:disabled) {
     background: #44474b !important;
     color: #8f9398 !important;
 }
+
+
+/* ============================================================
+   COPY PGN
+   ============================================================ */
+
+.copy-pgn-button {
+    grid-column: 1 / -1;
+    width: 100%;
+    margin-top: 8px;
+}
+
+body.theme-green .copy-pgn-button:not(:disabled) {
+    background: #769656;
+}
+
+body.theme-green .copy-pgn-button:hover:not(:disabled) {
+    background: #86a866;
+}
+
+body.theme-blue .copy-pgn-button:not(:disabled) {
+    background: #6c8ebf;
+}
+
+body.theme-blue .copy-pgn-button:hover:not(:disabled) {
+    background: #7b9ccc;
+}
+
+.copy-pgn-button:disabled {
+    background: #44474b !important;
+    color: #8f9398 !important;
+}
