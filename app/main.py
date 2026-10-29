@@ -438,6 +438,48 @@ def board_pieces(
     return pieces
 
 
+
+def captured_pieces(position: chess.Board):
+    """Reconstruct captured pieces from the move history."""
+
+    replay = position.root()
+
+    captured_white = []
+    captured_black = []
+
+    for move in position.move_stack:
+
+        if replay.is_capture(move):
+
+            if replay.is_en_passant(move):
+                captured = chess.Piece(
+                    chess.PAWN,
+                    not replay.turn
+                )
+            else:
+                captured = replay.piece_at(
+                    move.to_square
+                )
+
+            if captured is not None:
+
+                if captured.color == chess.WHITE:
+                    captured_white.append(
+                        captured.symbol()
+                    )
+                else:
+                    captured_black.append(
+                        captured.symbol()
+                    )
+
+        replay.push(move)
+
+    return {
+        "captured_white": captured_white,
+        "captured_black": captured_black
+    }
+
+
 def get_board_state():
 
     if game_finished():
@@ -462,6 +504,8 @@ def get_board_state():
 
         "pieces":
             board_pieces(board),
+
+        **captured_pieces(board),
 
         "legal_moves":
             legal_moves,
@@ -560,6 +604,8 @@ def get_review_state(
 
         "pieces":
             board_pieces(review_board),
+
+        **captured_pieces(review_board),
 
         "legal_moves":
             [],

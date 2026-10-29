@@ -396,7 +396,75 @@ function legalMovesFrom(
    DRAW BOARD
    ============================================================ */
 
+function renderCapturedPieces() {
+
+    if (!gameState) {
+        return;
+    }
+
+    const playingBlack =
+        gameState.player_color === "black";
+
+    const topPieces = playingBlack
+        ? gameState.captured_black
+        : gameState.captured_white;
+
+    const bottomPieces = playingBlack
+        ? gameState.captured_white
+        : gameState.captured_black;
+
+    const render = (containerId, pieces) => {
+
+        const container =
+            document.getElementById(containerId);
+
+        if (!container) {
+            return;
+        }
+
+        container.replaceChildren();
+
+        const pieceOrder = {
+            p: 0,
+            n: 1,
+            b: 2,
+            r: 3,
+            q: 4
+        };
+
+        const sortedPieces = [...(pieces || [])].sort(
+            (a, b) =>
+                pieceOrder[a.toLowerCase()] -
+                pieceOrder[b.toLowerCase()]
+        );
+
+        for (const symbol of sortedPieces) {
+
+            const filename = pieceFiles[symbol];
+
+            if (!filename) {
+                continue;
+            }
+
+            const img = document.createElement("img");
+
+            img.src = `/static/pieces/${filename}`;
+            img.alt = symbol;
+            img.className = "captured-piece";
+            img.draggable = false;
+
+            container.appendChild(img);
+        }
+    };
+
+    render("captured-top", topPieces);
+    render("captured-bottom", bottomPieces);
+}
+
+
 function renderBoard() {
+
+    renderCapturedPieces();
 
     board.innerHTML = "";
 

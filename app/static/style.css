@@ -957,3 +957,51 @@ body.theme-blue .copy-pgn-button:hover:not(:disabled) {
     background: #44474b !important;
     color: #8f9398 !important;
 }
+
+
+/* ============================================================
+   CAPTURED CHESS PIECES
+   ============================================================ */
+
+.captured-pieces {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 2px;
+    width: 100%;
+    min-height: 32px;
+    padding: 3px 6px;
+}
+
+.captured-piece {
+    display: block;
+    width: 26px;
+    height: 26px;
+    object-fit: contain;
+    flex-shrink: 0;
+    user-select: none;
+    pointer-events: none;
+}
+
+@media (max-width: 480px) {
+    .captured-pieces {
+        min-height: 28px;
+        padding: 2px 4px;
+    }
+
+    .captured-piece {
+        width: 22px;
+        height: 22px;
+    }
+}
+
+/* Hide captured-piece rows until the first capture */
+.captured-pieces:empty {
+    display: none;
+}
+
+/* Improve contrast for captured pieces */
+.captured-pieces:not(:empty) {
+    background: #555555;
+    border-radius: 4px;
+}
