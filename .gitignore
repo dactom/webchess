@@ -18,3 +18,7 @@ venv/
 *.tar
 *.tar.gz
 *.tgz
+
+# Local retro emulator and ROMs
+retro/
+*.bak

@@ -28,7 +28,7 @@ body {
     grid-template-columns:
         220px
         minmax(560px, 680px)
-        340px;
+        220px;
 
     gap: 18px;
 

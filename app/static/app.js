@@ -3,6 +3,10 @@ const themeSelect = document.getElementById("board-theme");
 const engineSelect = document.getElementById("engine-select");
 const colorSelect = document.getElementById("color-select");
 const strengthSelect = document.getElementById("strength-select");
+const retroTimeGroup = document.getElementById("retro-time-group");
+const retroTimeSelect = document.getElementById("retro-time-select");
+const cp2000LevelGroup = document.getElementById("cp2000-level-group");
+const cp2000LevelSelect = document.getElementById("cp2000-level-select");
 const newGameButton = document.getElementById("new-game");
 const resignButton = document.getElementById("resign-game");
 const moveList = document.getElementById("move-list");
@@ -146,6 +150,26 @@ function updateStrengthControl() {
         return;
     }
 
+
+    retroTimeGroup.hidden = gameState.engine !== "retro";
+    cp2000LevelGroup.hidden = gameState.engine !== "cp2000";
+    if (gameState.engine === "cp2000") {
+        strengthGroup.hidden = true;
+        personalityGroup.hidden = true;
+        cp2000LevelSelect.value = String(gameState.cp2000_level || 1);
+        return;
+    }
+    if (gameState.engine === "cp2000") {
+        strengthGroup.hidden = true;
+        personalityGroup.hidden = true;
+        return;
+    }
+    if (gameState.engine === "retro") {
+        strengthGroup.hidden = true;
+        personalityGroup.hidden = true;
+        retroTimeSelect.value = String(gameState.retro_seconds || 5);
+        return;
+    }
 
     const existingFixedOption =
         strengthSelect.querySelector(
@@ -1401,6 +1425,20 @@ function getEnginePgnInfo() {
     }
 
 
+    if (gameState.engine === "cp2000") {
+        return {
+            name: "Novag Chess Partner 2000",
+            extraHeader: `[EngineStrength "Level ${gameState.cp2000_level || 1}"]`
+        };
+    }
+
+    if (gameState.engine === "retro") {
+        return {
+            name: "Mephisto MM V",
+            extraHeader: `[EngineStrength "${gameState.retro_seconds} seconds/move"]`
+        };
+    }
+
     if (
         gameState.engine ===
         "irina"
@@ -2000,6 +2038,39 @@ personalitySelect.addEventListener(
         updateStrengthControl();
     }
 );
+
+
+/* ============================================================
+   MEPHISTO THINKING TIME
+   ============================================================ */
+
+cp2000LevelSelect.addEventListener("change", async () => {
+    const response = await fetch("/api/cp2000-level", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({level: Number(cp2000LevelSelect.value)})
+    });
+    if (!response.ok) {
+        await loadGame();
+        return;
+    }
+    gameState = await response.json();
+    updateStrengthControl();
+});
+
+retroTimeSelect.addEventListener("change", async () => {
+    const response = await fetch("/api/retro-time", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({seconds: Number(retroTimeSelect.value)})
+    });
+    if (!response.ok) {
+        await loadGame();
+        return;
+    }
+    gameState = await response.json();
+    updateStrengthControl();
+});
 
 
 /* ============================================================

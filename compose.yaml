@@ -7,10 +7,15 @@ services:
     ports:
       - "8000:8000"
 
+    environment:
+      STOCKFISH_PATH: /usr/games/stockfish
+      RETRO_MAME_DIR: /opt/retro-mame
+
     volumes:
       - ./app:/app/app
       - ./humanchess:/app/humanchess
       - ./irina:/app/irina
       - ./games:/app/games
+      - ./retro/mame_emulation:/opt/retro-mame:z
 
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload

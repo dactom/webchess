@@ -1,10 +1,11 @@
+import os
 import threading
 
 import chess
 import chess.engine
 
 
-STOCKFISH_PATH = "/usr/games/stockfish"
+STOCKFISH_PATH = os.environ.get("STOCKFISH_PATH", "/usr/bin/stockfish")
 
 HUMANCHESS_COMMAND = [
     "python3",
@@ -458,3 +459,89 @@ engine_manager = EngineManager()
 humanchess_manager = HumanChessManager()
 
 irina_manager = IrinaManager()
+
+# ============================================================
+# RETRO: MEPHISTO MM V (MAME, native Linux)
+# ============================================================
+
+class RetroChessManager:
+    """Use MAME's chessengine Lua UCI bridge, without a separate Python app."""
+
+    def __init__(self, machine="mm5", seconds=5):
+        import os
+        self.machine = machine
+        self.directory = os.environ.get("RETRO_MAME_DIR", "/home/dacian/python/retro-chess/mame_emulation")
+        self._engine: chess.engine.SimpleEngine | None = None
+        self._lock = threading.Lock()
+        self._game_id = object()
+        self._seconds = seconds
+        self._level = 1 if machine == "cp2000" else None
+
+    def _start_locked(self):
+        import os
+        if self._engine is None:
+            self._engine = chess.engine.SimpleEngine.popen_uci(
+                [os.path.join(self.directory, "mess"), "-video", "none",
+                 "-plugin", "chessengine", self.machine],
+                cwd=self.directory,
+                env={**os.environ, "SDL_VIDEODRIVER": "dummy", "SDL_AUDIODRIVER": "dummy"},
+                timeout=30.0,
+            )
+            if self.machine == "cp2000":
+                self._engine.configure({"Level": f"le {self._level}"})
+
+    def start(self):
+        with self._lock:
+            self._start_locked()
+
+    def get_seconds(self):
+        with self._lock:
+            return self._seconds
+
+    def set_seconds(self, seconds):
+        if seconds not in (1, 5, 10, 30, 60):
+            raise ValueError("Mephisto thinking time must be 1, 5, 10, 30 or 60 seconds")
+        with self._lock:
+            self._seconds = seconds
+
+    def get_level(self):
+        with self._lock:
+            return self._level
+
+    def set_level(self, level):
+        if self.machine != "cp2000" or level not in range(1, 7):
+            raise ValueError("Chess Partner 2000 level must be between 1 and 6")
+        with self._lock:
+            if self._engine is not None:
+                self._engine.configure({"Level": f"le {level}"})
+            self._level = level
+            self._seconds = {1: 10, 2: 15, 3: 30, 4: 120, 5: 300, 6: 1200}[level]
+
+    def play(self, board: chess.Board) -> chess.Move:
+        with self._lock:
+            self._start_locked()
+            result = self._engine.play(
+                board, chess.engine.Limit(time=float(self._seconds)),
+                game=self._game_id,
+            )
+            if result.move is None:
+                raise RuntimeError("Mephisto MM V did not return a move")
+            return result.move
+
+    def new_game(self):
+        with self._lock:
+            self._game_id = object()
+
+    def shutdown(self):
+        with self._lock:
+            if self._engine is not None:
+                engine, self._engine = self._engine, None
+                try:
+                    engine.quit()
+                except (chess.engine.EngineTerminatedError, TimeoutError):
+                    pass  # Existing MAME build can crash while exiting.
+
+
+retro_manager = RetroChessManager()
+# CP2000 Level 1 is the default, matching the previous PicoChess configuration.
+cp2000_manager = RetroChessManager(machine="cp2000", seconds=10)

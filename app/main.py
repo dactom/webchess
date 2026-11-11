@@ -1,3 +1,4 @@
+from pathlib import Path
 from contextlib import asynccontextmanager
 from datetime import datetime
 
@@ -13,6 +14,8 @@ from app.engine import (
     engine_manager,
     humanchess_manager,
     irina_manager,
+    retro_manager,
+    cp2000_manager,
 )
 
 
@@ -23,6 +26,8 @@ async def lifespan(app: FastAPI):
 
     yield
 
+    cp2000_manager.shutdown()
+    retro_manager.shutdown()
     irina_manager.shutdown()
     humanchess_manager.shutdown()
     engine_manager.shutdown()
@@ -87,6 +92,13 @@ class ColorRequest(BaseModel):
 
 class PersonalityRequest(BaseModel):
     personality: str
+
+
+class RetroTimeRequest(BaseModel):
+    seconds: int
+
+class CP2000LevelRequest(BaseModel):
+    level: int
 
 
 # ============================================================
@@ -218,6 +230,20 @@ def save_finished_game():
         )
 
 
+    elif selected_engine == "cp2000":
+
+        engine_name = "Novag Chess Partner 2000"
+        engine_headers["EngineStrength"] = (
+            f"Level {cp2000_manager.get_level()} - {cp2000_manager.get_seconds()} seconds/move"
+        )
+
+    elif selected_engine == "retro":
+
+        engine_name = "Mephisto MM V"
+        engine_headers["EngineStrength"] = (
+            f"{retro_manager.get_seconds()} seconds/move"
+        )
+
     elif selected_engine == "irina":
 
         engine_name = "Irina"
@@ -315,7 +341,7 @@ def save_finished_game():
     # --------------------------------------------------------
 
     with open(
-        "/app/games/games.pgn",
+        str(Path(__file__).resolve().parent.parent / "games" / "games.pgn"),
         "a",
         encoding="utf-8"
     ) as pgn_file:
@@ -359,6 +385,14 @@ def make_engine_move():
             think_time=0.5
         )
 
+
+    elif selected_engine == "retro":
+
+        engine_move = retro_manager.play(board)
+
+    elif selected_engine == "cp2000":
+
+        engine_move = cp2000_manager.play(board)
 
     else:
 
@@ -414,6 +448,8 @@ def reset_game():
     engine_manager.new_game()
     humanchess_manager.new_game()
     irina_manager.new_game()
+    retro_manager.new_game()
+    cp2000_manager.new_game()
 
 
     if player_color == "black":
@@ -534,6 +570,12 @@ def get_board_state():
         "irina_personality":
             irina_manager.get_personality(),
 
+        "retro_seconds":
+            retro_manager.get_seconds(),
+
+        "cp2000_level":
+            cp2000_manager.get_level(),
+
         "check":
             board.is_check(),
 
@@ -634,6 +676,12 @@ def get_review_state(
         "irina_personality":
             irina_manager.get_personality(),
 
+        "retro_seconds":
+            retro_manager.get_seconds(),
+
+        "cp2000_level":
+            cp2000_manager.get_level(),
+
         "check":
             review_board.is_check(),
 
@@ -711,6 +759,8 @@ def set_engine(
         "stockfish",
         "humanchess",
         "irina",
+        "retro",
+        "cp2000",
     }
 
 
@@ -744,7 +794,47 @@ def set_engine(
 
         irina_manager.new_game()
 
+    elif selected_engine == "retro":
 
+        try:
+            retro_manager.start()
+        except Exception as error:
+            selected_engine = "stockfish"
+            raise HTTPException(status_code=503, detail=f"Mephisto unavailable: {error}")
+        retro_manager.new_game()
+
+    elif selected_engine == "cp2000":
+        try:
+            cp2000_manager.start()
+        except Exception as error:
+            selected_engine = "stockfish"
+            raise HTTPException(status_code=503, detail=f"Chess Partner 2000 unavailable: {error}")
+        cp2000_manager.new_game()
+
+    return get_board_state()
+
+
+# ============================================================
+# API - RETRO THINKING TIME
+# ============================================================
+
+@app.post("/api/cp2000-level")
+def set_cp2000_level(request: CP2000LevelRequest):
+    try:
+        cp2000_manager.set_level(request.level)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    except Exception as error:
+        raise HTTPException(status_code=503, detail=f"CP2000 level change failed: {error}")
+    return get_board_state()
+
+
+@app.post("/api/retro-time")
+def set_retro_time(request: RetroTimeRequest):
+    try:
+        retro_manager.set_seconds(request.seconds)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
     return get_board_state()
 
 
