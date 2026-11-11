@@ -470,7 +470,7 @@ class RetroChessManager:
     def __init__(self, machine="mm5", seconds=5):
         import os
         self.machine = machine
-        self.directory = os.environ.get("RETRO_MAME_DIR", "/home/dacian/python/retro-chess/mame_emulation")
+        self.directory = os.environ.get("RETRO_MAME_DIR", "/home/dacian/python/webchess/retro/mame_emulation")
         self._engine: chess.engine.SimpleEngine | None = None
         self._lock = threading.Lock()
         self._game_id = object()
@@ -488,7 +488,7 @@ class RetroChessManager:
                 timeout=30.0,
             )
             if self.machine == "cp2000":
-                self._engine.configure({"Level": f"le {self._level}"})
+                self._engine.configure({"Level": self._level})
 
     def start(self):
         with self._lock:
@@ -513,7 +513,7 @@ class RetroChessManager:
             raise ValueError("Chess Partner 2000 level must be between 1 and 6")
         with self._lock:
             if self._engine is not None:
-                self._engine.configure({"Level": f"le {level}"})
+                self._engine.configure({"Level": level})
             self._level = level
             self._seconds = {1: 10, 2: 15, 3: 30, 4: 120, 5: 300, 6: 1200}[level]
 
@@ -537,7 +537,7 @@ class RetroChessManager:
             if self._engine is not None:
                 engine, self._engine = self._engine, None
                 try:
-                    engine.quit()
+                    engine.close()
                 except (chess.engine.EngineTerminatedError, TimeoutError):
                     pass  # Existing MAME build can crash while exiting.
 
