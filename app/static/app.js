@@ -7,6 +7,9 @@ const retroTimeGroup = document.getElementById("retro-time-group");
 const retroTimeSelect = document.getElementById("retro-time-select");
 const cp2000LevelGroup = document.getElementById("cp2000-level-group");
 const cp2000LevelSelect = document.getElementById("cp2000-level-select");
+const chmateLevelGroup = document.getElementById("chmate-level-group");
+const chmateLevelSelect = document.getElementById("chmate-level-select");
+const thinkingStatus = document.getElementById("thinking-status");
 const newGameButton = document.getElementById("new-game");
 const resignButton = document.getElementById("resign-game");
 const moveList = document.getElementById("move-list");
@@ -153,15 +156,17 @@ function updateStrengthControl() {
 
     retroTimeGroup.hidden = gameState.engine !== "retro";
     cp2000LevelGroup.hidden = gameState.engine !== "cp2000";
+    chmateLevelGroup.hidden = gameState.engine !== "chmate";
     if (gameState.engine === "cp2000") {
         strengthGroup.hidden = true;
         personalityGroup.hidden = true;
         cp2000LevelSelect.value = String(gameState.cp2000_level || 1);
         return;
     }
-    if (gameState.engine === "cp2000") {
+    if (gameState.engine === "chmate") {
         strengthGroup.hidden = true;
         personalityGroup.hidden = true;
+        chmateLevelSelect.value = String(gameState.chmate_level);
         return;
     }
     if (gameState.engine === "retro") {
@@ -287,6 +292,8 @@ function updateStrengthControl() {
 
 function updateGameControls() {
 
+    thinkingStatus.classList.toggle("is-thinking", engineThinking);
+
     if (!gameState) {
 
         resignButton.disabled =
@@ -299,6 +306,12 @@ function updateGameControls() {
     resignButton.disabled =
         gameState.game_over ||
         engineThinking;
+
+    const chmateThinking = gameState.engine === "chmate" && engineThinking;
+    chmateLevelSelect.disabled = chmateThinking;
+    engineSelect.disabled = chmateThinking;
+    colorSelect.disabled = chmateThinking;
+    newGameButton.disabled = chmateThinking;
 }
 
 
@@ -1432,6 +1445,13 @@ function getEnginePgnInfo() {
         };
     }
 
+    if (gameState.engine === "chmate") {
+        return {
+            name: "Commodore Chessmate",
+            extraHeader: `[EngineStrength "Level ${gameState.chmate_level}"]`
+        };
+    }
+
     if (gameState.engine === "retro") {
         return {
             name: "Mephisto MM V",
@@ -1816,6 +1836,12 @@ newGameButton.addEventListener(
     "click",
     async () => {
 
+        if (gameState?.engine === "chmate" && gameState.player_color === "black") {
+            engineThinking = true;
+            renderBoard();
+            updateGameControls();
+        }
+
         const response =
             await fetch(
                 "/api/new-game",
@@ -1825,6 +1851,10 @@ newGameButton.addEventListener(
                 }
             );
 
+        if (!response.ok) {
+            await loadGame();
+            return;
+        }
 
         gameState =
             await response.json();
@@ -1890,6 +1920,11 @@ engineSelect.addEventListener(
             !response.ok
         ) {
 
+            if (response.status === 409) {
+                const error = await response.json();
+                window.alert(error.detail);
+            }
+
             await loadGame();
 
             return;
@@ -1917,6 +1952,12 @@ engineSelect.addEventListener(
 colorSelect.addEventListener(
     "change",
     async () => {
+
+        if (gameState?.engine === "chmate" && colorSelect.value === "black") {
+            engineThinking = true;
+            renderBoard();
+            updateGameControls();
+        }
 
         const response =
             await fetch(
@@ -1972,6 +2013,7 @@ colorSelect.addEventListener(
         renderBoard();
         renderMoves();
         updateReviewControls();
+        updateGameControls();
     }
 );
 
@@ -2056,6 +2098,25 @@ cp2000LevelSelect.addEventListener("change", async () => {
     }
     gameState = await response.json();
     updateStrengthControl();
+});
+
+chmateLevelSelect.addEventListener("change", async () => {
+    chmateLevelSelect.disabled = true;
+    try {
+        const response = await fetch("/api/chmate-level", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({level: Number(chmateLevelSelect.value)})
+        });
+        if (!response.ok) {
+            await loadGame();
+            return;
+        }
+        gameState.chmate_level = (await response.json()).chmate_level;
+        updateStrengthControl();
+    } finally {
+        updateGameControls();
+    }
 });
 
 retroTimeSelect.addEventListener("change", async () => {

@@ -461,7 +461,7 @@ humanchess_manager = HumanChessManager()
 irina_manager = IrinaManager()
 
 # ============================================================
-# RETRO: MEPHISTO MM V (MAME, native Linux)
+# RETRO ENGINES (MAME, native Linux)
 # ============================================================
 
 class RetroChessManager:
@@ -476,6 +476,8 @@ class RetroChessManager:
         self._game_id = object()
         self._seconds = seconds
         self._level = 1 if machine == "cp2000" else None
+        if machine == "chmate":
+            self._level = 4
 
     def _start_locked(self):
         import os
@@ -489,6 +491,17 @@ class RetroChessManager:
             )
             if self.machine == "cp2000":
                 self._engine.configure({"Level": self._level})
+            elif self.machine == "chmate":
+                try:
+                    # The bridge resets the board after sending uciok.
+                    self._engine.ping()
+                    if self._level != self._engine.options["Level"].default:
+                        self._engine.configure({"Level": self._level})
+                        self._engine.ping()
+                except Exception:
+                    engine, self._engine = self._engine, None
+                    engine.close()
+                    raise
 
     def start(self):
         with self._lock:
@@ -505,10 +518,22 @@ class RetroChessManager:
             self._seconds = seconds
 
     def get_level(self):
+        if self.machine == "chmate":
+            # The selected level remains readable during a firmware search.
+            return self._level
         with self._lock:
             return self._level
 
     def set_level(self, level):
+        if self.machine == "chmate":
+            if level not in range(1, 9):
+                raise ValueError("Commodore CHESSmate level must be between 1 and 8")
+            with self._lock:
+                if self._engine is not None and level != self._level:
+                    self._engine.configure({"Level": level})
+                    self._engine.ping()
+                self._level = level
+            return
         if self.machine != "cp2000" or level not in range(1, 7):
             raise ValueError("Chess Partner 2000 level must be between 1 and 6")
         with self._lock:
@@ -520,12 +545,14 @@ class RetroChessManager:
     def play(self, board: chess.Board) -> chess.Move:
         with self._lock:
             self._start_locked()
+            # CHESSmate's firmware decides when to finish its search.
+            time_limit = None if self.machine == "chmate" else float(self._seconds)
             result = self._engine.play(
-                board, chess.engine.Limit(time=float(self._seconds)),
+                board, chess.engine.Limit(time=time_limit),
                 game=self._game_id,
             )
             if result.move is None:
-                raise RuntimeError("Mephisto MM V did not return a move")
+                raise RuntimeError(f"Retro engine {self.machine} did not return a move")
             return result.move
 
     def new_game(self):
@@ -545,3 +572,5 @@ class RetroChessManager:
 retro_manager = RetroChessManager()
 # CP2000 Level 1 is the default, matching the previous PicoChess configuration.
 cp2000_manager = RetroChessManager(machine="cp2000", seconds=10)
+# CHESSmate uses the bridge defaults (Level 4, Speed 100).
+chmate_manager = RetroChessManager(machine="chmate")

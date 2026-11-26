@@ -8,7 +8,7 @@ import chess.pgn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel
+from pydantic import BaseModel, StrictInt
 
 from app.engine import (
     engine_manager,
@@ -16,6 +16,7 @@ from app.engine import (
     irina_manager,
     retro_manager,
     cp2000_manager,
+    chmate_manager,
 )
 
 
@@ -26,6 +27,7 @@ async def lifespan(app: FastAPI):
 
     yield
 
+    chmate_manager.shutdown()
     cp2000_manager.shutdown()
     retro_manager.shutdown()
     irina_manager.shutdown()
@@ -99,6 +101,10 @@ class RetroTimeRequest(BaseModel):
 
 class CP2000LevelRequest(BaseModel):
     level: int
+
+
+class ChessmateLevelRequest(BaseModel):
+    level: StrictInt
 
 
 # ============================================================
@@ -236,6 +242,11 @@ def save_finished_game():
         engine_headers["EngineStrength"] = (
             f"Level {cp2000_manager.get_level()} - {cp2000_manager.get_seconds()} seconds/move"
         )
+
+    elif selected_engine == "chmate":
+
+        engine_name = "Commodore Chessmate"
+        engine_headers["EngineStrength"] = f"Level {chmate_manager.get_level()}"
 
     elif selected_engine == "retro":
 
@@ -394,6 +405,10 @@ def make_engine_move():
 
         engine_move = cp2000_manager.play(board)
 
+    elif selected_engine == "chmate":
+
+        engine_move = chmate_manager.play(board)
+
     else:
 
         raise RuntimeError(
@@ -450,6 +465,7 @@ def reset_game():
     irina_manager.new_game()
     retro_manager.new_game()
     cp2000_manager.new_game()
+    chmate_manager.new_game()
 
 
     if player_color == "black":
@@ -576,6 +592,9 @@ def get_board_state():
         "cp2000_level":
             cp2000_manager.get_level(),
 
+        "chmate_level":
+            chmate_manager.get_level(),
+
         "check":
             board.is_check(),
 
@@ -682,6 +701,9 @@ def get_review_state(
         "cp2000_level":
             cp2000_manager.get_level(),
 
+        "chmate_level":
+            chmate_manager.get_level(),
+
         "check":
             review_board.is_check(),
 
@@ -761,6 +783,7 @@ def set_engine(
         "irina",
         "retro",
         "cp2000",
+        "chmate",
     }
 
 
@@ -773,6 +796,23 @@ def set_engine(
             status_code=400,
             detail="Engine is not available"
         )
+
+    if engine_request.engine == "chmate":
+        if selected_engine == "chmate":
+            return get_board_state()
+
+        # The bridge can accept the human's opening move but cannot replay a game.
+        opening_plies = 1 if player_color == "white" else 0
+        if len(uci_history) > opening_plies and not game_finished():
+            raise HTTPException(
+                status_code=409,
+                detail="Finish this game or start a new game as White before selecting CHESSmate.",
+            )
+        try:
+            chmate_manager.start()
+        except Exception as error:
+            raise HTTPException(status_code=503, detail=f"Commodore Chessmate unavailable: {error}")
+        chmate_manager.new_game()
 
 
     selected_engine = (
@@ -826,6 +866,17 @@ def set_cp2000_level(request: CP2000LevelRequest):
         raise HTTPException(status_code=400, detail=str(error))
     except Exception as error:
         raise HTTPException(status_code=503, detail=f"CP2000 level change failed: {error}")
+    return get_board_state()
+
+
+@app.post("/api/chmate-level")
+def set_chmate_level(request: ChessmateLevelRequest):
+    try:
+        chmate_manager.set_level(request.level)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    except Exception as error:
+        raise HTTPException(status_code=503, detail=f"CHESSmate level change failed: {error}")
     return get_board_state()
 
 

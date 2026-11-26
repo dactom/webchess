@@ -12,7 +12,7 @@
 
     <link
         rel="stylesheet"
-        href="/static/style.css?v=11"
+        href="/static/style.css?v=13"
     >
 </head>
 
@@ -68,6 +68,9 @@
                         </option>
                         <option value="cp2000">
                             Novag CP 2000 (1980)
+                        </option>
+                        <option value="chmate">
+                            CHESSmate (1978)
                         </option>
                     </select>
                 </div>
@@ -167,6 +170,15 @@
                     </select>
                 </div>
 
+                <div class="control-group" id="chmate-level-group" hidden>
+                    <label for="chmate-level-select">Strength</label>
+                    <select id="chmate-level-select">
+                        {% for level in range(1, 9) %}
+                        <option value="{{ level }}"{% if level == 4 %} selected{% endif %}>Level {{ level }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
                 <div class="control-group" id="retro-time-group" hidden>
                     <label for="retro-time-select">Mephisto thinking time</label>
                     <select id="retro-time-select">
@@ -236,6 +248,8 @@
 
             </div>
 
+            <p id="thinking-status" class="thinking-status" role="status">Thinking...</p>
+
         </aside>
 
 
@@ -291,7 +305,7 @@
 
     </main>
 
-    <script src="/static/app.js?v=11"></script>
+    <script src="/static/app.js?v=14"></script>
 
 </body>
 </html>

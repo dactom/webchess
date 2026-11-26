@@ -130,6 +130,19 @@ body {
     color: #d7d9dc;
 }
 
+.thinking-status {
+    margin: 8px 0 0;
+    font-size: 12px;
+    line-height: 1.25;
+    color: #9aa0a6;
+    white-space: nowrap;
+    visibility: hidden;
+}
+
+.thinking-status.is-thinking {
+    visibility: visible;
+}
+
 
 /* ============================================================
    BUTTONS / SELECTS
